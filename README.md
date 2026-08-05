@@ -43,6 +43,14 @@ The environment remains fully tabular. No image pixels are passed to the Q-learn
 
 ## Setup
 
+Install the released package from PyPI:
+
+```powershell
+python -m pip install kraken-crossing
+```
+
+To work through the companion notebook, clone this repository and create its Conda environment:
+
 ```powershell
 conda env create -f environment.yml
 conda activate kraken-crossing-env
