@@ -1,8 +1,13 @@
 # Kraken Crossing
 
+[![Tests](https://github.com/4l3xv33/kraken-crossing/actions/workflows/tests.yml/badge.svg)](https://github.com/4l3xv33/kraken-crossing/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/kraken-crossing.svg)](https://pypi.org/project/kraken-crossing/)
+[![Python](https://img.shields.io/pypi/pyversions/kraken-crossing.svg)](https://pypi.org/project/kraken-crossing/)
+[![License: MIT](https://img.shields.io/github/license/4l3xv33/kraken-crossing.svg)](https://github.com/4l3xv33/kraken-crossing/blob/main/LICENSE)
+
 `Kraken Crossing` is a small, original environment built with the Gymnasium API for learning tabular Q-learning. At night, a pirate ship must cross unpredictable water, avoid six hidden whirlpools, defeat a Kraken when necessary, and find a hidden treasure chest.
 
-![A trained Kraken Crossing episode shown from the AI and omniscient perspectives](docs/kraken-crossing-demo.gif)
+![A trained Kraken Crossing episode shown from the AI and omniscient perspectives](https://raw.githubusercontent.com/4l3xv33/kraken-crossing/main/docs/kraken-crossing-demo.gif)
 
 The darkness is part of the environment—not just decoration. The ship cannot see what occupies adjacent spaces. Its observation contains only its own position, heading, and whether the Kraken has been defeated. During rendering, only the ship's current tile is visible; a cannon flash briefly illuminates the line of fire.
 
