@@ -1,0 +1,16 @@
+name: kraken-crossing-env
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.11
+  - jupyterlab
+  - ipykernel
+  - matplotlib
+  - numpy
+  - pillow
+  - pytest
+  - pip
+  - pip:
+      - -e .
