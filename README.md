@@ -5,115 +5,306 @@
 [![Python](https://img.shields.io/pypi/pyversions/kraken-crossing.svg)](https://pypi.org/project/kraken-crossing/)
 [![License: MIT](https://img.shields.io/github/license/4l3xv33/kraken-crossing.svg)](https://github.com/4l3xv33/kraken-crossing/blob/main/LICENSE)
 
-`Kraken Crossing` is a small, original environment built with the Gymnasium API for learning tabular Q-learning. At night, a pirate ship must cross unpredictable water, avoid six hidden whirlpools, defeat a Kraken when necessary, and find a hidden treasure chest.
+`Kraken Crossing` is an original Gymnasium environment for learning and experimenting with tabular reinforcement learning. At night, a pirate ship must cross unpredictable water, avoid six hidden whirlpools, defeat a Kraken when necessary, and find a hidden treasure chest.
 
-![A trained Kraken Crossing episode shown from the AI and omniscient perspectives](https://raw.githubusercontent.com/4l3xv33/kraken-crossing/main/docs/kraken-crossing-demo.gif)
+![A trained Kraken Crossing episode shown from the agent and omniscient perspectives](https://raw.githubusercontent.com/4l3xv33/kraken-crossing/main/docs/kraken-crossing-demo.gif)
 
-The darkness is part of the environment—not just decoration. The ship cannot see what occupies adjacent spaces. Its observation contains only its own position, heading, and whether the Kraken has been defeated. During rendering, only the ship's current tile is visible; a cannon flash briefly illuminates the line of fire.
+The environment combines a compact discrete state space with stochastic eight-directional movement, persistent ship heading, and orientation-dependent port and starboard cannons. The graphics visualize the underlying state and transitions; image pixels are never passed to the included Q-learning algorithm.
 
-## Rules
+## Install and quick start
 
-- 8×8 map with one start, six whirlpools, one Kraken, and one treasure chest
-- 1,024 observations: 64 positions × 2 Kraken conditions × 8 headings
-- 10 actions: eight compass movement attempts, Fire Port, and Fire Starboard
-- Each movement resolves with a 20% chance in each of five directions: the attempted direction and the two directions on either side
-- The ship faces the direction it actually moves, rather than the direction it attempted
-- Port and starboard cannons fire 90° left or right of the ship's heading
-- A cannonball is a guaranteed hit when the living Kraken lies anywhere along the chosen row, column, or diagonal ray; otherwise it misses
-- Entering a whirlpool ends the episode with a penalty; reaching the treasure ends it with a reward
-- Colliding with the living Kraken incurs a penalty but does not end the episode
-
-The environment remains fully tabular. No image pixels are passed to the Q-learning algorithm; the graphics visualize the underlying discrete state and transitions.
-
-### Map legend
-
-| Symbol | Meaning |
-| --- | --- |
-| `S` | Starting water |
-| `.` | Open water |
-| `W` | Hidden whirlpool |
-| `K` | Kraken |
-| `T` | Hidden treasure |
-
-## Rewards
-
-| Event | Reward |
-| --- | ---: |
-| Find treasure | `+10.00` |
-| Enter whirlpool | `-10.00` |
-| Collide with Kraken | `-5.00` |
-| Ordinary move | `-0.01` |
-| Defeat Kraken | `-0.01` |
-| Miss with cannon | `-0.25` |
-
-## Setup
-
-Install the released package from PyPI:
+Kraken Crossing requires Python 3.11 or newer.
 
 ```powershell
 python -m pip install kraken-crossing
 ```
 
-To work through the companion notebook, clone this repository and create its Conda environment:
-
-```powershell
-conda env create -f environment.yml
-conda activate kraken-crossing-env
-python -m ipykernel install --user --name kraken-crossing-env --display-name "Kraken Crossing"
-```
-
-Launch JupyterLab and open [`notebooks/kraken_crossing_q_learning.ipynb`](notebooks/kraken_crossing_q_learning.ipynb). The notebook explains the state and action spaces, trains a Q-table, and uses `IPython.display.display()` to play every movement, cannonball, impact, miss, sinking, and victory frame inline.
-
-## Python API
+Importing `kraken_crossing` registers `KrakenCrossing-v0` with Gymnasium:
 
 ```python
 import gymnasium as gym
 import kraken_crossing
 
-env = gym.make("KrakenCrossing-v0", render_mode="rgb_array")
-state, info = env.reset(seed=7)
-state, reward, terminated, truncated, info = env.step(kraken_crossing.Action.EAST)
+env = gym.make("KrakenCrossing-v0")
+observation, info = env.reset(seed=7)
+env.action_space.seed(7)
 
-# All frames belonging to that one transition:
+terminated = truncated = False
+while not (terminated or truncated):
+    action = env.action_space.sample()
+    observation, reward, terminated, truncated, info = env.step(action)
+
+env.close()
+```
+
+Use the exported `Action` enum when selecting a specific action:
+
+```python
+import gymnasium as gym
+import kraken_crossing
+from kraken_crossing import Action
+
+env = gym.make("KrakenCrossing-v0")
+observation, info = env.reset(seed=7)
+observation, reward, terminated, truncated, info = env.step(Action.EAST)
+env.close()
+```
+
+## Environment specification
+
+The default environment uses this fixed 8×8 map:
+
+```text
+S...W...
+.....W..
+.W......
+...K..W.
+........
+..W.....
+.....W..
+.......T
+```
+
+| Symbol | Meaning |
+| --- | --- |
+| `S` | Starting water |
+| `.` | Open water |
+| `W` | Hidden terminal whirlpool |
+| `K` | Kraken |
+| `T` | Hidden terminal treasure |
+
+The agent starts at `S`, facing east, with the Kraken alive. The agent-view renderer reveals only the ship's current tile and any cells briefly illuminated by cannon fire.
+
+### Observation space
+
+The observation space is `Discrete(1024)`. Each integer encodes:
+
+- 64 row-major ship positions
+- 2 Kraken conditions: alive or defeated
+- 8 ship headings
+
+For a position `(row, column)` on the default map:
+
+```python
+position = row * 8 + column
+observation = (position * 2 + int(kraken_defeated)) * 8 + heading
+```
+
+Headings use the same integer values as the eight movement actions:
+
+| Value | Heading |
+| ---: | --- |
+| `0` | North |
+| `1` | Northeast |
+| `2` | East |
+| `3` | Southeast |
+| `4` | South |
+| `5` | Southwest |
+| `6` | West |
+| `7` | Northwest |
+
+Decode any observation without reproducing the formula:
+
+```python
+position, kraken_defeated, heading = env.unwrapped.decode_observation(observation)
+```
+
+`position` is returned as `(row, column)`, `kraken_defeated` as a Boolean, and `heading` as an integer from `0` through `7`.
+
+### Action space
+
+The action space is `Discrete(10)`.
+
+| Value | Enum | Behavior |
+| ---: | --- | --- |
+| `0` | `Action.NORTH` | Attempt to move north |
+| `1` | `Action.NORTHEAST` | Attempt to move northeast |
+| `2` | `Action.EAST` | Attempt to move east |
+| `3` | `Action.SOUTHEAST` | Attempt to move southeast |
+| `4` | `Action.SOUTH` | Attempt to move south |
+| `5` | `Action.SOUTHWEST` | Attempt to move southwest |
+| `6` | `Action.WEST` | Attempt to move west |
+| `7` | `Action.NORTHWEST` | Attempt to move northwest |
+| `8` | `Action.FIRE_PORT` | Fire 90° left of the current heading |
+| `9` | `Action.FIRE_STARBOARD` | Fire 90° right of the current heading |
+
+Each movement attempt resolves uniformly among five possible directions: the intended direction, the two neighboring directions on its left, and the two neighboring directions on its right. Each has probability `0.20`. The ship faces the direction it actually moves. An outcome that would leave the map keeps the ship in place and does not change its heading.
+
+A cannonball defeats the living Kraken when it lies anywhere along the selected row, column, or diagonal ray. Otherwise the shot misses. Firing does not move the ship or end the episode.
+
+### Rewards and episode endings
+
+| Event | Reward | Episode result |
+| --- | ---: | --- |
+| Find treasure | `+10.00` | `terminated=True` |
+| Enter whirlpool | `-10.00` | `terminated=True` |
+| Collide with living Kraken | `-5.00` | Continues; ship remains in place |
+| Ordinary move | `-0.01` | Continues |
+| Defeat Kraken | `-0.01` | Continues |
+| Miss with cannon | `-0.25` | Continues |
+
+`gym.make("KrakenCrossing-v0")` applies Gymnasium's `TimeLimit` wrapper. An episode that has not terminated after 200 steps returns `truncated=True`.
+
+Constructing `KrakenCrossingEnv()` directly does not apply that wrapper, so its `truncated` value remains `False` unless you add a wrapper yourself:
+
+```python
+import gymnasium as gym
+from kraken_crossing import KrakenCrossingEnv
+
+env = gym.wrappers.TimeLimit(KrakenCrossingEnv(), max_episode_steps=200)
+```
+
+### Info dictionary
+
+Both `reset()` and `step()` return an `info` dictionary.
+
+| Key | Value |
+| --- | --- |
+| `ship_position` | Current `(row, column)` tuple |
+| `heading` | Current integer heading |
+| `heading_name` | Human-readable heading name |
+| `kraken_defeated` | Whether the Kraken has been defeated |
+| `event` | Latest transition outcome |
+
+Possible event names are `reset`, `move`, `treasure`, `whirlpool`, `kraken_collision`, `kraken_defeated`, and `fire_miss`.
+
+## Rendering
+
+The environment supports `human` and `rgb_array` render modes at 12 frames per second.
+
+```python
+env = gym.make(
+    "KrakenCrossing-v0",
+    render_mode="rgb_array",
+    render_view="agent",
+)
+```
+
+- `render_view="agent"` is the intended dark experience.
+- `render_view="omniscient"` reveals the full map for debugging and teaching.
+- `render_mode="rgb_array"` returns NumPy image arrays.
+- `render_mode="human"` plays transitions in a Pygame window.
+
+With `rgb_array`, inspect either viewpoint without changing the configured view:
+
+```python
+agent_frame = env.unwrapped.render_for_view("agent")
+full_frame = env.unwrapped.render_for_view("omniscient")
+```
+
+Each call to `step()` can produce multiple animation frames:
+
+```python
 frames = env.unwrapped.render_transition_frames()
 ```
 
-Use `render_view="agent"` (the default) for the intended dark experience, or `render_view="omniscient"` for debugging and teaching.
+Always call `env.close()` when finished, especially after using `human` rendering.
 
-The notebook displays both views simultaneously. The left panel shows only what the AI can see; the right panel reveals the full map to the human observer. Both panels animate the same underlying transition.
+## Training and notebook
 
-## Training configuration
+The package includes reusable tabular Q-learning helpers:
 
-The included training helper defaults to:
+```python
+from kraken_crossing.q_learning import evaluate, train
+
+q_table, episode_rewards = train(episodes=100_000, seed=7)
+metrics = evaluate(q_table, episodes=5_000, seed=10_000)
+```
+
+The default training configuration is:
 
 - Learning rate (`alpha`): `0.10`
 - Discount factor (`gamma`): `0.99`
-- Exploration (`epsilon`): decays from `1.00` toward `0.05`
-- Epsilon schedule: `0.05 + 0.95 * exp(-0.00005 * episode)`
-- Training seed: `7`
+- Exploration (`epsilon`): `0.05 + 0.95 * exp(-0.00005 * episode)`
+- Randomized tie-breaking between equal Q-values
+- Maximum episode length: 200 steps through the registered environment
 
-The checked-in notebook uses 50,000 training episodes and evaluates the learned table over 2,000 separately seeded episodes. Exact routes can differ because movement remains stochastic.
+The notebook, command-line examples, and development tools are repository files; they are not installed by pip. Clone the repository to use them:
 
-Train and evaluate from the command line:
+```powershell
+git clone https://github.com/4l3xv33/kraken-crossing.git
+cd kraken-crossing
+conda env create -f environment.yml
+conda activate kraken-crossing-env
+python -m ipykernel install --user --name kraken-crossing-env --display-name "Kraken Crossing"
+```
+
+Then open the [Q-learning notebook](https://github.com/4l3xv33/kraken-crossing/blob/main/notebooks/kraken_crossing_q_learning.ipynb), train from the command line, or watch a random agent:
 
 ```powershell
 python examples\train_q_learning.py --episodes 100000
-```
-
-Watch an animated Pygame episode:
-
-```powershell
 python examples\watch_random_agent.py
 ```
 
-## Artwork and animation
+The notebook trains for 50,000 episodes and evaluates over 2,000 separately seeded episodes. It displays synchronized agent and omniscient views inline.
 
-The editable transparent artwork lives in `kraken_crossing/assets/base/`, and the packaged animation sheets are in `kraken_crossing/assets/runtime/`. The larger chroma-key generation files are intentionally excluded from the repository. Run this after changing the base artwork:
+## Customization
 
-```powershell
-python tools\build_spritesheets.py
+Construct the class directly to supply a custom rectangular map, reward schedule, cell size, or render view:
+
+```python
+from kraken_crossing import KrakenCrossingEnv, RewardSchedule
+
+custom_map = (
+    "S...",
+    ".W..",
+    "..K.",
+    "...T",
+)
+
+env = KrakenCrossingEnv(
+    desc=custom_map,
+    reward_schedule=RewardSchedule(
+        treasure=20.0,
+        whirlpool=-10.0,
+        kraken_collision=-5.0,
+        step=-0.01,
+        fire_hit=-0.01,
+        fire_miss=-0.25,
+    ),
+    render_mode="rgb_array",
+    render_view="omniscient",
+    cell_size=64,
+)
 ```
 
-The build script creates deterministic idle, vortex, glow, and defeat animations. Ship rotation, broadside flashes, cannonballs, misses, movement, and sinking are composed by the renderer so all eight headings remain precise.
+Maps must be nonempty and rectangular, contain exactly one `S`, `K`, and `T`, and use only `S`, `.`, `W`, `K`, and `T`. The observation-space size adapts to the number of map cells. Directly constructed environments do not receive the registered 200-step `TimeLimit` automatically.
 
-See [`ASSETS.md`](ASSETS.md) for artwork provenance and [`LICENSE`](LICENSE) for reuse terms.
+## Reproducibility
+
+Pass a seed to `reset()` to reproduce environment transitions. Seed the action space separately when using `action_space.sample()`:
+
+```python
+observation, info = env.reset(seed=42)
+env.action_space.seed(42)
+```
+
+Use separate seed ranges for training and evaluation. Exact routes can still differ across seeds because movement is intentionally stochastic.
+
+## Development
+
+After cloning the repository, install it in editable mode with its development dependencies:
+
+```powershell
+python -m pip install -e ".[dev]"
+python -m pytest -q
+python -m build
+python -m twine check dist\*
+```
+
+The test suite checks Gymnasium conformance, registration, seeded transitions, observation encoding, movement probabilities, cannon behavior, and rendering.
+
+## Limitations
+
+- The included benchmark uses one fixed, hand-designed default map and reward schedule.
+- The environment is fully tabular and does not provide pixels to the learning algorithm.
+- Visual darkness does not make the fixed-map tabular problem formally partially observable: exact position is observed, and an agent can learn location-specific outcomes over repeated episodes.
+- Results on this small environment should not be generalized to large-scale or continuous-control tasks.
+
+## Artwork, citation, and license
+
+Editable transparent artwork lives in `kraken_crossing/assets/base/`; packaged animation sheets live in `kraken_crossing/assets/runtime/`. See [ASSETS.md](https://github.com/4l3xv33/kraken-crossing/blob/main/ASSETS.md) for provenance and rebuild instructions.
+
+A formal citation will be added when the accompanying preprint is available.
+
+Kraken Crossing is released under the [MIT License](https://github.com/4l3xv33/kraken-crossing/blob/main/LICENSE).
