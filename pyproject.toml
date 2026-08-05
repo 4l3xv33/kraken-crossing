@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kraken-crossing"
-version = "0.1.0"
+version = "0.1.1"
 description = "A dark, stochastic Gymnasium environment for learning tabular Q-learning."
 readme = "README.md"
 license = "MIT"
