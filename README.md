@@ -77,11 +77,20 @@ The agent starts at `S`, facing east, with the Kraken alive. The agent-view rend
 
 ### Observation space
 
-The observation space is `Discrete(1024)`. Each integer encodes:
+The observation space is `Discrete(1024)`. The environment returns one integer observation, not a tuple or vector. That integer is a compact encoding of:
 
 - 64 row-major ship positions
 - 2 Kraken conditions: alive or defeated
 - 8 ship headings
+
+For tabular Q-learning, the observation is simply the row index to consult or update. The selected action is the column:
+
+```python
+action_values = q_table[observation]
+chosen_value = q_table[observation, action]
+```
+
+The encoding does not perform learning or add information. It only assigns a unique Q-table row to every `(position, Kraken condition, heading)` combination. Standard tabular Q-learning treats those 1,024 rows as separate states, even when two observations share the same position or heading.
 
 All three components are zero-indexed. The Kraken component records whether the Kraken has been defeated, not whether it is alive:
 
