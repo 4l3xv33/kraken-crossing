@@ -83,6 +83,27 @@ The observation space is `Discrete(1024)`. Each integer encodes:
 - 2 Kraken conditions: alive or defeated
 - 8 ship headings
 
+All three components are zero-indexed. The Kraken component records whether the Kraken has been defeated, not whether it is alive:
+
+| Component | Values |
+| --- | --- |
+| Position | `0` through `63`, in row-major order |
+| Kraken defeated | `0` = alive, `1` = defeated |
+| Heading | `0` through `7`, as listed below |
+
+Rows and columns are also zero-indexed. Position `0` is the top-left cell `(0, 0)`, position `7` is the top-right cell `(0, 7)`, and position `63` is the bottom-right cell `(7, 7)`:
+
+| Row | Column 0 | Column 1 | Column 2 | Column 3 | Column 4 | Column 5 | Column 6 | Column 7 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `0` | `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` |
+| `1` | `8` | `9` | `10` | `11` | `12` | `13` | `14` | `15` |
+| `2` | `16` | `17` | `18` | `19` | `20` | `21` | `22` | `23` |
+| `3` | `24` | `25` | `26` | `27` | `28` | `29` | `30` | `31` |
+| `4` | `32` | `33` | `34` | `35` | `36` | `37` | `38` | `39` |
+| `5` | `40` | `41` | `42` | `43` | `44` | `45` | `46` | `47` |
+| `6` | `48` | `49` | `50` | `51` | `52` | `53` | `54` | `55` |
+| `7` | `56` | `57` | `58` | `59` | `60` | `61` | `62` | `63` |
+
 For a position `(row, column)` on the default map:
 
 ```python
@@ -102,6 +123,18 @@ Headings use the same integer values as the eight movement actions:
 | `5` | Southwest |
 | `6` | West |
 | `7` | Northwest |
+
+For example, the initial state is position `0`, Kraken-defeated value `0` (alive), and heading `2` (east), so its encoded observation is:
+
+```python
+(0 * 2 + 0) * 8 + 2 == 2
+```
+
+At that same top-left position with the Kraken defeated and the ship still facing east, the observation is:
+
+```python
+(0 * 2 + 1) * 8 + 2 == 10
+```
 
 Decode any observation without reproducing the formula:
 
